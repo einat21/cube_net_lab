@@ -118,6 +118,13 @@
         page-break-inside: avoid !important;
       }
     }
+      #threeContainer, #threeContainer canvas {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      overscroll-behavior: contain;
+    }
   </style>
 </head>
 <body class="p-3 sm:p-5">
@@ -166,6 +173,13 @@
           class="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-extrabold text-base shadow-md hover:shadow-lg transition"
         >
           התחל בהתנסות 🚀
+        </button>
+        <button
+          id="guestEntryBtn"
+          type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-sm transition"
+        >
+          כניסה כאורח/ת
         </button>
       </form>
     </div>
@@ -356,7 +370,7 @@
         </div>
         <div>
           <h1 class="text-lg sm:text-xl font-extrabold text-slate-800 leading-tight">חוקרים סידורים ופריסות של קובייה</h1>
-          <p class="text-xs sm:text-sm text-slate-500">מקמו 6 ריבועים מחוברים זה לזה, שערו אילו סידורים הם פריסות שנסגרות לקובייה, ובדקו באמצעות קיפול תלת־ממדי!</p>
+          <p class="text-xs sm:text-sm text-slate-500">מקמו 6 ריבועים מחוברים זה לזה, שערו אילו סידורים הם פריסות שנסגרות לקובייה, ובדקו באמצעות קיפול <span class="whitespace-nowrap">תלת־ממדי</span>!</p>
           <p class="text-[11px] text-indigo-600 font-medium mt-0.5">פיתוח פדגוגי: עינת קריסטל | פותח בסיוע Gemini</p>
         </div>
       </div>
@@ -445,7 +459,7 @@
           <div id="squaresTray" class="flex items-center gap-1.5" dir="ltr">
             <!-- Populated by JS -->
           </div>
-          <span id="placedCounterText" class="text-xs font-bold text-indigo-600 shrink-0">1 / 6</span>
+          <span id="placedCounterText" dir="ltr" class="text-xs font-bold text-indigo-600 shrink-0">1 / 6</span>
         </div>
 
         <!-- Interactive Auto-Fit SVG Board -->
@@ -1184,7 +1198,7 @@
         statusIcon.textContent = '🧩';
         statusText.textContent = placedPolys.length === 0
           ? 'לחצו על המשבצת במרכז הלוח כדי להניח את הריבוע הראשון (מתוך 6).'
-          : `נותר להניח על הלוח עוד ${remaining === 1 ? 'ריבוע אחד' : remaining + ' ריבועים'} מחוברים צלע לצלע.`;
+          : `נותר להניח על הלוח עוד ${remaining === 1 ? 'ריבוע אחד מחובר' : remaining + ' ריבועים מחוברים'} צלע לצלע.`;
         finishArrangeBtn.disabled = true;
       } else if (!ready) {
         statusBanner.className = 'rounded-xl px-3.5 py-3 text-xs sm:text-sm font-medium flex items-center gap-2.5 bg-rose-50 text-rose-800 border border-rose-200 mb-3.5';
@@ -1443,13 +1457,20 @@
       scene.add(gridHelper);
 
       const domEl = renderer.domElement;
+      container.style.touchAction = 'none';
+      domEl.style.touchAction = 'none';
+      domEl.style.webkitUserSelect = 'none';
+      domEl.style.userSelect = 'none';
+
       domEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
         isDragging3D = true;
         prevPointer = { x: e.clientX, y: e.clientY };
-        domEl.setPointerCapture(e.pointerId);
-      });
+        try { domEl.setPointerCapture(e.pointerId); } catch (_) {}
+      }, { passive: false });
       domEl.addEventListener('pointermove', (e) => {
         if (!isDragging3D) return;
+        e.preventDefault();
         const dx = e.clientX - prevPointer.x;
         const dy = e.clientY - prevPointer.y;
         prevPointer = { x: e.clientX, y: e.clientY };
@@ -1457,13 +1478,21 @@
         camPhi = Math.max(0.2, Math.min(1.48, camPhi - dy * 0.0085));
         updateCameraPosition();
         renderThreeScene();
-      });
-      domEl.addEventListener('pointerup', () => {
+      }, { passive: false });
+      const endDrag3D = (e) => {
         isDragging3D = false;
-      });
-      domEl.addEventListener('pointercancel', () => {
-        isDragging3D = false;
-      });
+        if (e && e.pointerId !== undefined) {
+          try { domEl.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+      };
+      domEl.addEventListener('pointerup', endDrag3D);
+      domEl.addEventListener('pointercancel', endDrag3D);
+      domEl.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) e.preventDefault();
+      }, { passive: false });
+      domEl.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length === 1) e.preventDefault();
+      }, { passive: false });
 
       window.addEventListener('resize', resizeThree);
     }
@@ -2403,7 +2432,7 @@
       const infoEl = document.getElementById('headerStudentInfo');
       const summaryInfoEl = document.getElementById('summaryStudentDetails');
       const displayName = studentName || 'תלמיד/ה';
-      const displayClass = studentClass ? `כיתה ${studentClass}` : '';
+      const displayClass = studentClass ? (/^כיתה\s/.test(studentClass) ? studentClass : `כיתה ${studentClass}`) : '';
       infoEl.textContent = displayClass ? `${displayName} (${displayClass})` : displayName;
       summaryInfoEl.textContent = `תלמיד/ה: ${displayName} | כיתה: ${studentClass || '—'} | תאריך הפקה: ${getFormattedDateTime()}`;
     }
@@ -2417,6 +2446,10 @@
 
     function closeSummaryModal() {
       document.getElementById('summaryModal').classList.add('hidden');
+      if (typeof reviewState !== 'undefined' && reviewState && typeof closeAttemptReview === 'function') {
+        closeAttemptReview(1);
+        return;
+      }
       setStage(1);
       renderBoard();
     }
@@ -2446,6 +2479,18 @@
         document.getElementById('studentWelcomeModal').classList.add('hidden');
         playTone(523.25, 0.12, 'triangle', 0.14);
       });
+
+      const guestBtnEl = document.getElementById('guestEntryBtn');
+      if (guestBtnEl) {
+        guestBtnEl.addEventListener('click', () => {
+          document.getElementById('studentFormError').classList.add('hidden');
+          studentName = 'אורח/ת';
+          studentClass = '';
+          updateStudentHeaderDisplay();
+          document.getElementById('studentWelcomeModal').classList.add('hidden');
+          playTone(523.25, 0.12, 'triangle', 0.14);
+        });
+      }
 
       document.getElementById('editStudentInfoBtn').addEventListener('click', () => {
         document.getElementById('studentNameInput').value = studentName;
